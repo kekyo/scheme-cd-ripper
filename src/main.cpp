@@ -2659,6 +2659,7 @@ struct Options {
     std::optional<bool> auto_mode;
     std::optional<bool> speed_fast;
     std::optional<bool> replaygain;
+    std::optional<bool> playlist;
     std::optional<std::string> discogs;
     std::optional<unsigned int> permissions;
     std::optional<bool> permission_warnings;
@@ -2765,6 +2766,10 @@ Options parse_args(int argc, char** argv) {
             opts.replaygain = true;
         } else if (arg == "-ng" || arg == "--no-replaygain") {
             opts.replaygain = false;
+        } else if (arg == "-pl" || arg == "--playlist") {
+            opts.playlist = true;
+        } else if (arg == "-npl" || arg == "--no-playlist") {
+            opts.playlist = false;
         } else if ((arg == "-dc" || arg == "--discogs")) {
             const auto value = cdrip::detail::normalized_setting(next_argument(argc, argv, i));
             if (!cdrip::detail::valid_discogs_mode(value)) invalid_argument(arg, "no|always|fallback");
@@ -2834,7 +2839,7 @@ Options parse_args(int argc, char** argv) {
             opts.update_paths.push_back(next_argument(argc, argv, i));
             while (i + 1 < argc && argv[i + 1][0] != '-') opts.update_paths.push_back(argv[++i]);
         } else if (arg == "-?" || arg == "-h" || arg == "--help") {
-            std::cout << "Usage: cdrip [-d device] [-f format] [-m mode] [-c compression] [-w px] [--max-width px] [-s] [-ft regex] [-nr] [-l] [-r] [-ne] [-a] [-ss|-sf] [-g|-ng] [-dc no|always|fallback] [-v mode|-nv] [-na] [-ro samples] [--measure-offset [tracks]] [--permissions ugo] [--permission-warnings|--no-permission-warnings] [--tag key=value] [-i config] [-u file|dir ...]\n";
+            std::cout << "Usage: cdrip [-d device] [-f format] [-m mode] [-c compression] [-w px] [--max-width px] [-s] [-ft regex] [-nr] [-l] [-r] [-ne] [-a] [-ss|-sf] [-g|-ng] [-pl|-npl] [-dc no|always|fallback] [-v mode|-nv] [-na] [-ro samples] [--measure-offset [tracks]] [--permissions ugo] [--permission-warnings|--no-permission-warnings] [--tag key=value] [-i config] [-u file|dir ...]\n";
             std::cout << "  -d  / --device: CD device path (default: auto-detect)\n";
             std::cout << "  -f  / --format: FLAC destination path format (default: \"{album:n/medium:n/tracknumber:02d}_{title:n}.flac\")\n";
             std::cout << "  -m  / --mode: Integrity check mode: \"best\" (full integrity checks, default), \"fast\" (disable drive read integrity checks), \"default\" (same as best); AccurateRip is independent\n";
@@ -2850,6 +2855,8 @@ Options parse_args(int argc, char** argv) {
             std::cout << "  -sf / --speed-fast: Request maximum drive read speed when ripping starts\n";
             std::cout << "  -g  / --replaygain: Enable ReplayGain tagging (default)\n";
             std::cout << "  -ng / --no-replaygain: Disable ReplayGain tagging and save each track immediately\n";
+            std::cout << "  -pl / --playlist: Write an M3U playlist of the ripped files after a successful rip (default)\n";
+            std::cout << "  -npl / --no-playlist: Do not write an M3U playlist\n";
             std::cout << "  -dc / --discogs: Cover art preference for Discogs: no, always (default), fallback\n";
             std::cout << "  -v / --cover-art auto|kitty|ascii|none: Terminal cover preview (default: auto)\n";
             std::cout << "  -nv / --no-cover-art: Disable terminal cover previews (same as -v none)\n";
@@ -3045,6 +3052,7 @@ int main(int argc, char** argv) {
     const bool accuraterip = cli_opts.accuraterip.value_or(cfg->accuraterip);
     const bool speed_fast = cli_opts.speed_fast.value_or(cfg->speed_fast);
     const bool replaygain = cli_opts.replaygain.value_or(cfg->replaygain);
+    const bool playlist = cli_opts.playlist.value_or(cfg->playlist);
     const auto discogs_value = cli_opts.discogs.value_or(view_string(cfg->discogs));
     DiscogsMode discogs_mode = DiscogsMode::Always;
     parse_discogs_mode(discogs_value, discogs_mode);
@@ -3249,6 +3257,7 @@ int main(int argc, char** argv) {
         std::cout << "  read offset : " << offset.samples << " (" << offset.source << ")\n";
         std::cout << "  speed       : " << (speed_fast ? "fast (max)" : "slow (1x)") << "\n";
         std::cout << "  replaygain  : " << (replaygain ? "enabled (save after full album rip)" : "disabled (save each track immediately)") << "\n";
+        std::cout << "  playlist    : " << (playlist ? "enabled (M3U after successful rip)" : "disabled") << "\n";
         std::cout << "  permissions : file " << format_permission_mode(output_permissions.file_mode)
                   << ", dir " << format_permission_mode(output_permissions.dir_mode)
                   << ", warnings " << (output_permissions.warn_on_failure ? "enabled" : "disabled") << "\n";
@@ -3345,6 +3354,8 @@ int main(int argc, char** argv) {
         double completed_before = 0.0;
         int total_tracks = static_cast<int>(audio_tracks.size());
         std::vector<AlbumTrackStage> staged_tracks;
+        std::vector<cdrip::detail::PlaylistEntry> playlist_entries;
+        std::string playlist_album;
         std::string staged_album_dir;
         using Ebur128Ptr = std::unique_ptr<ebur128_state, decltype(&destroy_ebur128_state)>;
         Ebur128Ptr album_replaygain_state(nullptr, &destroy_ebur128_state);
@@ -3371,27 +3382,26 @@ int main(int argc, char** argv) {
             for (size_t idx = 0; idx < audio_tracks.size(); ++idx) {
                 const auto* track = audio_tracks[idx];
                 cdrip::detail::AccurateRipChecksum ar_checksum{};
+                std::string title;
+                std::string track_name;
+                std::string safe_title;
+                std::string final_path;
+                const auto tags = cdrip::detail::build_track_vorbis_tags(
+                    track,
+                    meta,
+                    toc,
+                    total_tracks,
+                    tag_override_ptr,
+                    title,
+                    track_name,
+                    safe_title);
+                std::string resolve_err;
+                if (!cdrip::detail::resolve_track_output_path(format, tags, final_path, resolve_err)) {
+                    success = false;
+                    std::cerr << "Rip error: Failed to resolve output path: " << resolve_err << "\n";
+                    break;
+                }
                 if (replaygain) {
-                    std::string title;
-                    std::string track_name;
-                    std::string safe_title;
-                    std::string final_path;
-                    const auto tags = cdrip::detail::build_track_vorbis_tags(
-                        track,
-                        meta,
-                        toc,
-                        total_tracks,
-                        tag_override_ptr,
-                        title,
-                        track_name,
-                        safe_title);
-                    std::string resolve_err;
-                    if (!cdrip::detail::resolve_track_output_path(format, tags, final_path, resolve_err)) {
-                        success = false;
-                        std::cerr << "Rip error: Failed to resolve output path: " << resolve_err << "\n";
-                        break;
-                    }
-
                     std::ostringstream staged_name;
                     staged_name << std::setw(2) << std::setfill('0') << track->number << ".flac";
                     const std::filesystem::path staged_path =
@@ -3449,6 +3459,7 @@ int main(int argc, char** argv) {
                 } else {
                     cdrip::detail::RipTrackWriteOptions write_options{};
                     write_options.accuraterip_result = accuraterip ? &ar_checksum : nullptr;
+                    write_options.output_path = final_path.c_str();
                     write_options.tag_overrides = tag_override_ptr;
                     write_options.output_permissions = &output_permissions;
                     std::string rip_err;
@@ -3474,6 +3485,17 @@ int main(int argc, char** argv) {
                     }
                     rip_spinner.finish(true);
                 }
+                auto tag_value = [&tags](const char* key) {
+                    const auto it = tags.find(key);
+                    return it != tags.end() ? it->second : std::string{};
+                };
+                playlist_entries.push_back(cdrip::detail::PlaylistEntry{
+                    final_path,
+                    std::lround(track_secs[idx]),
+                    tag_value("ARTIST"),
+                    tag_value("TITLE"),
+                });
+                if (playlist_album.empty()) playlist_album = tag_value("ALBUM");
                 if (accuraterip) {
                     std::cout << "AccurateRip track " << track->number << ": "
                               << cdrip::detail::accuraterip_report(ar_database, idx, ar_checksum) << "\n";
@@ -3528,6 +3550,17 @@ int main(int argc, char** argv) {
         if (!staged_album_dir.empty()) {
             std::error_code ec;
             std::filesystem::remove_all(staged_album_dir, ec);
+        }
+
+        if (success && playlist && !playlist_entries.empty()) {
+            std::string playlist_path;
+            std::string playlist_err;
+            if (cdrip::detail::write_album_playlist(
+                    playlist_entries, playlist_album, &output_permissions, playlist_path, playlist_err)) {
+                std::cout << "\nPlaylist: " << playlist_path << "\n";
+            } else {
+                std::cerr << "\nPlaylist error: " << playlist_err << "\n";
+            }
         }
 
         if (success) {

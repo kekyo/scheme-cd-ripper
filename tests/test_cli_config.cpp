@@ -31,26 +31,27 @@ int main(int argc, char** argv) {
     error = nullptr;
     auto* config = cdrip_load_config(file.c_str(), &error);
     require(config && !error, "Default settings must load");
-    require(config->accuraterip && config->replaygain && !config->speed_fast,
+    require(config->accuraterip && config->replaygain && config->playlist && !config->speed_fast,
         "Verification, ReplayGain and speed defaults");
     require(std::string(config->cover_art) == "auto" && std::string(config->discogs) == "always",
         "Default cover preview and source");
     cdrip_release_config(config);
     { std::ofstream out(file); out << "[cdrip]\ncover_art=kitty\naccuraterip=false\n"
-        "speed=fast\nreplaygain=false\ndiscogs=fallback\nrecrawl_percent=3\ncompression=auto\n"; }
+        "speed=fast\nreplaygain=false\nplaylist=false\ndiscogs=fallback\nrecrawl_percent=3\ncompression=auto\n"; }
     config = cdrip_load_config(file.c_str(), &error);
     require(config && !error, "Explicit settings must load");
     require(std::string(config->cover_art) == "kitty" && !config->accuraterip &&
-        config->speed_fast && !config->replaygain && std::string(config->discogs) == "fallback" &&
+        config->speed_fast && !config->replaygain && !config->playlist && std::string(config->discogs) == "fallback" &&
         config->recrawl_percent == 3 && config->compression_level == -1, "Typed settings must retain values");
     cdrip_release_config(config);
 
-    std::vector<std::string> args{"cdrip", "-nv", "-v", "kitty", "-na", "-ro", "0", "-c", "auto"};
+    std::vector<std::string> args{"cdrip", "-nv", "-v", "kitty", "-na", "-ro", "0", "-c", "auto", "-npl"};
     std::vector<char*> raw;
     for (auto& arg : args) raw.push_back(arg.data());
     auto options = parse_args(static_cast<int>(raw.size()), raw.data());
     require(options.cover_art == "kitty" && options.accuraterip == false &&
-        options.read_offset == 0 && options.compression_level == -1, "CLI aliases and last cover mode must apply");
+        options.read_offset == 0 && options.compression_level == -1 &&
+        options.playlist == false, "CLI aliases and last cover mode must apply");
     args = {"cdrip", "--cover-art", "kitty", "--no-cover-art"};
     raw.clear();
     for (auto& arg : args) raw.push_back(arg.data());

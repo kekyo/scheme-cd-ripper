@@ -79,6 +79,8 @@ The following are the options:
 - `-sf`, `--speed-fast`: Request maximum drive read speed when ripping starts.
 - `-g`, `--replaygain`: Enable ReplayGain tagging (default).
 - `-ng`, `--no-replaygain`: Disable ReplayGain tagging and save each track immediately as before.
+- `-pl`, `--playlist`: After a disc is ripped successfully, write an M3U playlist (`<album>.m3u`) with relative paths into the directory containing the ripped files (default).
+- `-npl`, `--no-playlist`: Do not write an M3U playlist.
 - `-dc`, `--discogs`: Discogs cover art preference: `no`, `always` (default), `fallback`.
   In interactive mode, this also controls the default choice when both Discogs and CAA cover art candidates are available.
 - `-v`, `--cover-art <mode>`: Select `auto`, `kitty`, `ascii`, or `none` for terminal previews (default: `auto`).
@@ -420,6 +422,7 @@ cover_art=auto       # auto / kitty / ascii / none; terminal preview mode
 accuraterip=true     # compare ripped audio with AccurateRip
 discogs=always       # no / always / fallback (cover art preference order, default: always)
 replaygain=true      # true / false (default: true; false = save each track immediately)
+playlist=true        # true / false (default: true; write <album>.m3u after a successful rip)
 recrawl_percent=2    # Per-track length tolerance for CDDB matches and MusicBrainz title searches (non-negative %, default 2)
 mode=best            # best / fast / default (default is equivalent to best)
 repeat=false

@@ -75,6 +75,8 @@ cdrip -d /dev/sr1 -f "{artist:n/title:n}.flac" -r
 - `-sf`, `--speed-fast`: リッピング開始時にドライブの読込速度を最大へ要求する。
 - `-g`, `--replaygain`: ReplayGain タグ付与を有効化する（デフォルト）。
 - `-ng`, `--no-replaygain`: ReplayGain タグ付与を無効化し、従来どおりトラック単位で即時保存する。
+- `-pl`, `--playlist`: CD のリッピングが成功した後、リッピングしたファイルを含むディレクトリに相対パスの M3U プレイリスト（`<album>.m3u`）を作成する（デフォルト）。
+- `-npl`, `--no-playlist`: M3U プレイリストを作成しない。
 - `-dc`, `--discogs`: Discogsのカバーアートの使用方法（`no`,`always`,`fallback`、デフォルト: `always`）。
   対話モードでは、DiscogsとCAAの両方が候補になったときのデフォルト選択にも使われます。
 - `-v`, `--cover-art <mode>`: 端末でのカバー表示を`auto`、`kitty`、`ascii`、`none`から選ぶ。既定値は`auto`。
@@ -406,6 +408,7 @@ cover_art=auto       # auto / kitty / ascii / none。端末でのプレビュー
 accuraterip=true     # リップした音声をAccurateRipと照合
 discogs=always       # no / always / fallback（カバーアートの優先順。デフォルト: always）
 replaygain=true      # true / false（デフォルト: true。false ならトラック単位で即時保存）
+playlist=true        # true / false（デフォルト: true。リッピング成功後に <album>.m3u を作成）
 recrawl_percent=2    # CDDB候補とMusicBrainzタイトル再検索の曲長許容差（0以上の%、既定値2）
 mode=best            # best / fast / default（defaultはbestと同じ）
 repeat=false

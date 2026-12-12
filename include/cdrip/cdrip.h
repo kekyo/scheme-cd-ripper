@@ -98,6 +98,8 @@ typedef struct CdRipConfig {
     bool speed_fast;
     /** Scan and write ReplayGain tags; enabled by default. */
     bool replaygain;
+    /** Write an M3U playlist of the ripped files after a successful rip; enabled by default. */
+    bool playlist;
     /** Owned Discogs preference: no, always, or fallback; default always. */
     const char* discogs;
     /** Per-track tolerance (%) for CDDB matches and MusicBrainz title searches; nonnegative, default 2. */

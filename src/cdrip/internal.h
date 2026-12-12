@@ -508,6 +508,13 @@ struct ReplayGainScanResult {
     bool peak_ok{false};
 };
 
+struct PlaylistEntry {
+    std::string path;
+    long seconds{0};
+    std::string artist;
+    std::string title;
+};
+
 struct OutputPermissions {
     unsigned int file_mode{0};
     unsigned int dir_mode{0};
@@ -653,6 +660,19 @@ void emit_output_permissions_warning(
 bool finalize_replaygain_scan(
     ebur128_state* state,
     ReplayGainScanResult& out,
+    std::string& err);
+
+/** Build M3U text; relative_paths[i] is the location of entries[i] seen from the playlist. */
+std::string build_playlist_content(
+    const std::vector<PlaylistEntry>& entries,
+    const std::vector<std::string>& relative_paths);
+
+/** Write "<album>.m3u" into the deepest directory containing every entry, with relative paths. */
+bool write_album_playlist(
+    const std::vector<PlaylistEntry>& entries,
+    const std::string& album,
+    const OutputPermissions* output_permissions,
+    std::string& out_playlist_path,
     std::string& err);
 
 std::map<std::string, std::string> build_replaygain_tags(
