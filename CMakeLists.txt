@@ -124,6 +124,7 @@ set(CDRIP_SOURCES
     src/cdrip/error.cpp
     src/cdrip/cover_art.cpp
     src/cdrip/replaygain.cpp
+    src/cdrip/playlist.cpp
     src/cdrip/track_tags.cpp
     src/cdrip/timestamp.cpp
 )
@@ -190,6 +191,15 @@ target_link_directories(cdrip_test_replaygain PRIVATE ${COMMON_LIB_DIRS})
 target_compile_options(cdrip_test_replaygain PRIVATE ${COMMON_CFLAGS})
 target_link_libraries(cdrip_test_replaygain PRIVATE cdrip_static)
 add_dependencies(cdrip_test_replaygain version_header)
+
+add_executable(cdrip_test_playlist
+    tests/test_playlist.cpp
+)
+target_include_directories(cdrip_test_playlist PRIVATE ${COMMON_INCLUDES})
+target_link_directories(cdrip_test_playlist PRIVATE ${COMMON_LIB_DIRS})
+target_compile_options(cdrip_test_playlist PRIVATE ${COMMON_CFLAGS})
+target_link_libraries(cdrip_test_playlist PRIVATE cdrip_static)
+add_dependencies(cdrip_test_playlist version_header)
 
 add_executable(cdrip_test_activity_observer
     tests/test_activity_observer.cpp

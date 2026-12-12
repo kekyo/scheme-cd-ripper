@@ -125,6 +125,7 @@ static CdRipConfig* make_default_config() {
     cfg->accuraterip = true;
     cfg->speed_fast = false;
     cfg->replaygain = true;
+    cfg->playlist = true;
     cfg->discogs = make_cstr_copy("always");
     cfg->recrawl_percent = 2;
     cfg->permissions = -1;
@@ -154,6 +155,7 @@ static bool apply_config_value(CdRipConfig& cfg, const std::string& key, const s
     else if (key == "auto") return parse_setting_boolean(value, cfg.auto_mode);
     else if (key == "accuraterip") return parse_setting_boolean(value, cfg.accuraterip);
     else if (key == "replaygain") return parse_setting_boolean(value, cfg.replaygain);
+    else if (key == "playlist") return parse_setting_boolean(value, cfg.playlist);
     else if (key == "permission_warnings") return parse_setting_boolean(value, cfg.permission_warnings);
     else if (key == "speed") {
         if (normalized != "slow" && normalized != "fast") return false;
